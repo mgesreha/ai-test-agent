@@ -1,0 +1,169 @@
+diff --git a/src/main/java/platform/pages/LoginPage.java b/src/main/java/platform/pages/LoginPage.java
+new file mode 100644
+--- /dev/null
++++ b/src/main/java/platform/pages/LoginPage.java
+@@ -0,0 +1,67 @@
++package platform.pages;
++
++import com.microsoft.playwright.Locator;
++import com.microsoft.playwright.Page;
++
++public class LoginPage {
++
++    private final Page page;
++    private final String baseUrl;
++
++    private final Locator usernameInput;
++    private final Locator passwordInput;
++    private final Locator loginButton;
++    private final Locator errorMessage;
++    private final Locator successMessage;
++
++    public LoginPage(Page page) {
++        this.page = page;
++        this.baseUrl = "https://the-internet.herokuapp.com";
++
++        this.usernameInput = page.locator("#username");
++        this.passwordInput = page.locator("#password");
++        this.loginButton = page.locator("button[type='submit']");
++        this.errorMessage = page.locator("#flash.error");
++        this.successMessage = page.locator("#flash.success");
++    }
++
++    public LoginPage navigate() {
++        page.navigate(baseUrl + "/login");
++        return this;
++    }
++
++    public LoginPage enterUsername(String username) {
++        usernameInput.fill(username);
++        return this;
++    }
++
++    public LoginPage enterPassword(String password) {
++        passwordInput.fill(password);
++        return this;
++    }
++
++    public LoginPage clickLoginButton() {
++        loginButton.click();
++        return this;
++    }
++
++    public SecureAreaPage clickLoginButtonAndExpectSuccess() {
++        loginButton.click();
++        return new SecureAreaPage(page);
++    }
++
++    public String getErrorMessageText() {
++        return errorMessage.innerText();
++    }
++
++    public String getSuccessMessageText() {
++        return successMessage.innerText();
++    }
++
++    public boolean isErrorMessageVisible() {
++        return errorMessage.isVisible();
++    }
++
++}
+diff --git a/src/main/java/platform/pages/SecureAreaPage.java b/src/main/java/platform/pages/SecureAreaPage.java
+new file mode 100644
+--- /dev/null
++++ b/src/main/java/platform/pages/SecureAreaPage.java
+@@ -0,0 +1,36 @@
++package platform.pages;
++
++import com.microsoft.playwright.Locator;
++import com.microsoft.playwright.Page;
++
++public class SecureAreaPage {
++
++    private final Page page;
++
++    private final Locator successMessage;
++    private final Locator logoutButton;
++    private final Locator pageTitle;
++
++    public SecureAreaPage(Page page) {
++        this.page = page;
++
++        this.successMessage = page.locator("#flash.success");
++        this.logoutButton = page.locator("a.button[href='/logout']");
++        this.pageTitle = page.locator("h2");
++    }
++
++    public String getSuccessMessageText() {
++        return successMessage.innerText();
++    }
++
++    public boolean isSuccessMessageVisible() {
++        return successMessage.isVisible();
++    }
++
++    public LoginPage clickLogout() {
++        logoutButton.click();
++        return new LoginPage(page);
++    }
++}
+diff --git a/src/test/java/platform/loginpage/LoginTest.java b/src/test/java/platform/loginpage/LoginTest.java
+new file mode 100644
+--- /dev/null
++++ b/src/test/java/platform/loginpage/LoginTest.java
+@@ -0,0 +1,52 @@
++package platform.loginpage;
++
++import org.testng.Assert;
++import org.testng.annotations.Test;
++import platform.InitTest;
++import platform.pages.LoginPage;
++import platform.pages.SecureAreaPage;
++
++public class LoginTest extends InitTest {
++
++    private static final String VALID_USERNAME = "tomsmith";
++    private static final String VALID_PASSWORD = "SuperSecretPassword!";
++    private static final String INVALID_USERNAME = "invalidUser";
++    private static final String INVALID_PASSWORD = "invalidPassword";
++
++    @Test(description = "Verify successful login with valid credentials")
++    public void testSuccessfulLogin() {
++        LoginPage loginPage = new LoginPage(getPage());
++        loginPage.navigate();
++
++        SecureAreaPage secureAreaPage = loginPage
++                .enterUsername(VALID_USERNAME)
++                .enterPassword(VALID_PASSWORD)
++                .clickLoginButtonAndExpectSuccess();
++
++        Assert.assertTrue(secureAreaPage.isSuccessMessageVisible(), "Success message should be visible after login");
++        Assert.assertTrue(secureAreaPage.getSuccessMessageText().contains("You logged into a secure area!"), "Success message text should confirm login");
++    }
++
++    @Test(description = "Verify error message is displayed for invalid username")
++    public void testLoginWithInvalidUsername() {
++        LoginPage loginPage = new LoginPage(getPage());
++        loginPage.navigate();
++
++        loginPage.enterUsername(INVALID_USERNAME)
++                .enterPassword(VALID_PASSWORD)
++                .clickLoginButton();
++
++        Assert.assertTrue(loginPage.isErrorMessageVisible(), "Error message should be visible for invalid username");
++        Assert.assertTrue(loginPage.getErrorMessageText().contains("Your username is invalid!"), "Error message should indicate invalid username");
++    }
++
++    @Test(description = "Verify error message is displayed for invalid password")
++    public void testLoginWithInvalidPassword() {
++        LoginPage loginPage = new LoginPage(getPage());
++        loginPage.navigate();
++
++        loginPage.enterUsername(VALID_USERNAME)
++                .enterPassword(INVALID_PASSWORD)
++                .clickLoginButton();
++
++        Assert.assertTrue(loginPage.isErrorMessageVisible(), "Error message should be visible for invalid password");
++        Assert.assertTrue(loginPage.getErrorMessageText().contains("Your password is invalid!"), "Error message should indicate invalid password");
++    }
++}
